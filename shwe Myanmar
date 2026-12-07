@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Ruijie Voucher Scanner v17.0 - Shwe Myanmar EDITION (Debug Mode)
+Ruijie Voucher Scanner v17.0 - Shwe Myanmar EDITION (Auto-Login)
 """
 
 import os
@@ -33,14 +33,47 @@ from rich.prompt import Prompt
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 # ==========================================
-# 🔐 SINGLE FILE LICENSE SYSTEM
+# 🔐 AUTO-LOGIN LICENSE SYSTEM
 # ==========================================
 SECRET_KEY = b"RuijieScanner_Secret_2024!@#"  
-LICENSE_FILE = ".rj_license"
+LICENSE_FILE = ".shwe_license"
 
 def check_license():
-    # လိုင်စင်စစ်ဆေးမှု (ခင်ဗျားဆီမှာ ရှိပြီးသားဖြစ်လို့ ကျော်ထားပါတယ်)
-    return True
+    if os.path.exists(LICENSE_FILE):
+        try:
+            with open(LICENSE_FILE, "r") as f:
+                data = json.load(f)
+                key = data.get("key", "")
+                code, exp_str, sig = key.split("-")
+                expiry = int(exp_str)
+                expected_sig = hmac.new(SECRET_KEY, f"{code}-{exp_str}".encode(), hashlib.sha256).hexdigest()[:10].upper()
+                
+                if hmac.compare_digest(sig, expected_sig) and time.time() < expiry:
+                    console.print("[bold green][+] License Validated. Auto-logging in...[/bold green]")
+                    time.sleep(1)
+                    return True
+        except Exception: pass
+
+    console.print(Panel(Text("🔒 SHWE MYANMAR ACTIVATION", style="bold red", justify="center"), border_style="red", box=HEAVY))
+    user_key = input("[yellow]>> Enter your Key: [/yellow]").strip()
+
+    try:
+        code, exp_str, sig = user_key.split("-")
+        expiry = int(exp_str)
+        expected_sig = hmac.new(SECRET_KEY, f"{code}-{expiry}".encode(), hashlib.sha256).hexdigest()[:10].upper()
+        
+        if hmac.compare_digest(sig, expected_sig) and time.time() < expiry:
+            with open(LICENSE_FILE, "w") as f:
+                json.dump({"key": user_key, "expiry": expiry}, f)
+            console.print("[bold green][+] Activation Successful! Saving for this device.[/bold green]")
+            time.sleep(1)
+            return True
+        else:
+            console.print("[bold red][-] Invalid or Expired Key![/bold red]")
+            return False
+    except Exception:
+        console.print("[bold red][-] Invalid Key Format![/bold red]")
+        return False
 
 # ==========================================
 # 🚀 MAIN SCANNER CODE
@@ -67,6 +100,7 @@ def get_local_ip():
         s.close()
         return ip
     except Exception: return "192.168.20.32"
+
 class VoucherScanner:
     def __init__(self, length=6):
         self.length = length
@@ -257,7 +291,6 @@ class VoucherScanner:
         
         while True:
             try:
-                # ကွန်ရက် အဆင်သင့်ဖြစ်မဖြစ် စစ်မယ်
                 self._state['status'] = "Connecting..."
                 self._render()
                 
@@ -272,10 +305,9 @@ class VoucherScanner:
                         
                         await asyncio.gather(*tasks)
             except Exception as e:
-                # ကွန်ရက် ပြတ်သွားရင် ဒီကို ရောက်လာမယ်
                 self.logs.append(f"[bold red]CONNECTION LOST! Restarting...[/bold red]")
                 self._render()
-                await asyncio.sleep(3) # ၃ စက္ကန့်စောင့်ပြီး ပြန်စမယ်
+                await asyncio.sleep(3) 
                 continue
 
 def main():
